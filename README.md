@@ -3,7 +3,7 @@
 Design and working prototype of an AI/ML threat-detection system for a mid-sized enterprise.
 **Full report:** [`report/Capstone_Report.pdf`](report/Capstone_Report.pdf) (Markdown version: [`report/Capstone_Report.md`](report/Capstone_Report.md))
 
-> **Student:** Tanishq · **Roll No.:** 2401010299 · **Course:** BTech CSE core
+> **Student:** Tanishq Goyal · **Roll No.:** 2401010299 · **Course:** B.Tech CSE (Core)
 
 ## What this project covers (maps to the capstone brief)
 
@@ -47,7 +47,6 @@ src/
   diagrams.py      architecture diagram
 results/           metrics.json, example_alerts.txt, figures
 report/            Capstone_Report.pdf / .md, build_report.py
-docs/              viva_prep.md
 ```
 
 ## Headline results (synthetic data, 1,800 test windows)

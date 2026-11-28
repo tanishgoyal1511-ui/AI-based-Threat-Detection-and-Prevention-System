@@ -37,371 +37,377 @@ ca = ad["clean_after_adv_training"]
 top_group = max(gi, key=gi.get)
 
 REPORT = f"""---
-title: "AI-Based Threat Detection and Prevention System for a Mid-Sized Enterprise"
+title: "AI-Based Threat Detection and Prevention System for a Mid-Sized Company"
 subtitle: "Capstone Project Design Report"
 ---
 
-**Student:** [Your Name] &nbsp;|&nbsp; **Roll No.:** [Your Roll No.] &nbsp;|&nbsp; **Course:** [Course Name]
-**Submission date:** 30 November 2026 &nbsp;|&nbsp; **Repository:** [GitHub link]
+**Student:** Tanishq Goyal &nbsp;|&nbsp; **Roll No.:** 2401010299 &nbsp;|&nbsp; **Course:** B.Tech CSE (Core)
+**Submission date:** 30 November 2026 &nbsp;|&nbsp; **Repository:** https://github.com/tanishgoyal1511-ui/AI-based-Threat-Detection-and-Prevention-System
+
+> **Simple words used in this report**
+>
+> * **Attack / threat:** someone trying to break into or damage a computer system.
+> * **Network traffic:** the data moving between computers. A **flow** is one connection between two computers.
+> * **Detection:** noticing that an attack is happening.
+> * **ML model:** a program that learns patterns from examples instead of being given fixed rules.
+> * **Feature:** one measured fact about behaviour, for example "how many failed logins in one minute".
+> * **False alarm (false positive):** the system raises an alert, but nothing bad is happening.
+> * **XAI (explainable AI):** telling a person *why* the model raised an alert.
+> * **Zero-day:** a new attack that nobody has seen before.
 
 # 1. Executive Summary
 
-**Scope.** This report designs an AI-based Threat Detection and Prevention System (TDPS) for a
-hypothetical mid-sized enterprise (about 1,000 employees, 1,500 endpoints, a hybrid on-premise/cloud
-network, and a small security team of 4–6 analysts). The design covers the full path from raw logs to an
-automated or human-approved response. A working prototype of the detection, adversarial-robustness and
-explainability components accompanies the design and is included in the repository.
+**What this project is about.** I designed an AI system that finds and stops cyber attacks in a mid-sized company
+(about 1,000 employees, 1,500 computers, and a small security team of 4 to 6 people).
+The design covers the whole path: collecting data, finding attacks, raising alerts and responding.
+I also built a working prototype of the detection part, the attack-on-the-model test and the explanation part.
 
-**Objectives.**
+**Goals.**
 
-1. Detect the five highest-priority network and identity threats quickly enough to act within minutes.
-2. Detect *known* attacks accurately and flag *unknown* behaviour for analyst review.
-3. Keep false alarms low enough that analysts can trust and act on alerts.
-4. Be robust to attackers who adapt to the detector (adversarial machine learning).
-5. Explain every alert in plain language, including to non-technical stakeholders.
-6. Respect employee privacy and applicable data-protection law.
+1. Find the five most important attacks quickly, so the team can act within minutes.
+2. Recognise *known* attacks accurately, and flag *new or strange* behaviour for a human to check.
+3. Keep false alarms low, so the security team still trusts the alerts.
+4. Stay strong even when an attacker tries to trick the system.
+5. Explain every alert in simple words, even for people who are not technical.
+6. Protect employee privacy and follow data-protection law.
 
-**Key design decisions.**
+**Main design decisions.**
 
-| # | Decision | Reason |
+| # | Decision | Why |
 |---|---|---|
-| 1 | **Hybrid detection**: supervised Random Forest for known attacks + Isolation Forest (trained on benign traffic only) as a safety net | Supervised models are accurate on known attacks but blind to new ones; anomaly detectors cover the gap at the cost of more false alarms |
-| 2 | **Host-window features** (one vector per host per 60 s) instead of single-packet features | Attacks such as scans, brute force and beaconing are visible only in *behaviour over time* |
-| 3 | **Tree-based models first, deep learning as a planned extension** | Tree ensembles are strong on tabular data, cheap to run and easier to explain; autoencoder/LSTM models are added where sequence context matters |
-| 4 | **Tiered response**: low-impact actions automatic, high-impact actions need human approval | A wrong automatic action (isolating a CEO's laptop) can cost more than a missed alert |
-| 5 | **Adversarial training and defence in depth** | Evaluated below: a simple attacker evaded the undefended model on {pc0(ad['rf_undefended']['c2_beacon']['evasion_success'])} of beaconing windows |
-| 6 | **Explanations attached to every alert** | Analysts and managers must understand *why* before acting |
-| 7 | **Privacy-by-design**: metadata only, no payload content, pseudonymised identities | Data minimisation reduces legal and ethical risk |
+| 1 | **Two models working together:** a Random Forest for known attacks, and an Isolation Forest (trained only on normal traffic) to catch strange behaviour | The first is accurate on attacks it has seen. The second can notice unusual things, but gives more false alarms |
+| 2 | **Look at one computer for 60 seconds** instead of one packet at a time | Scans, password guessing and malware check-ins only show up as a *pattern over time* |
+| 3 | **Start with tree models, add deep learning later** | Tree models work very well on table-like data, run fast and are easy to explain |
+| 4 | **Safe actions are automatic; risky actions need a human** | A wrong automatic action (like cutting off the CEO's laptop) can cost more than a missed alert |
+| 5 | **Train the model against tricks** (adversarial training) | In my test, a simple trick fooled the plain model on {pc0(ad['rf_undefended']['c2_beacon']['evasion_success'])} of malware check-in cases |
+| 6 | **Every alert comes with a reason** | People must understand *why* before they act |
+| 7 | **Privacy first:** only connection details, no message content, names hidden behind codes | Collecting less data means less risk for employees and the company |
 
-**Prototype headline results** (synthetic data, {ds['test_windows']:,} held-out test windows; see Section 5 for caveats):
-Random Forest accuracy **{pc(rf['accuracy'])}**, macro-F1 **{rf['macro_f1']:.3f}**, benign false-positive rate
-**{pc(rf['benign_false_positive_rate'])}**, attack detection rate **{pc(rf['attack_detection_rate'])}**.
-The undefended model was evaded by a black-box attacker on **{pc0(ad['rf_undefended']['ALL']['evasion_success'])}** of
-attack windows; after adversarial training this fell to **{pc0(ad['rf_adv_trained']['ALL']['evasion_success'])}**
-with only a small change in clean performance.
+**Main results of the prototype** (made-up *synthetic* data, {ds['test_windows']:,} test samples; see Section 5):
+the Random Forest was correct **{pc(rf['accuracy'])}** of the time (macro-F1 **{rf['macro_f1']:.3f}**).
+It raised a false alarm on only **{pc(rf['benign_false_positive_rate'])}** of normal samples and caught **{pc(rf['attack_detection_rate'])}** of attacks.
+A trick-based attacker could hide **{pc0(ad['rf_undefended']['ALL']['evasion_success'])}** of attacks from the plain model.
+After adversarial training this dropped to **{pc0(ad['rf_adv_trained']['ALL']['evasion_success'])}**, and normal accuracy hardly changed.
 
 # 2. Threat Model
 
-## 2.1 Assumptions and assets
+## 2.1 What we protect and who attacks
 
-* **Assets to protect:** customer and employee data, intellectual property, authentication systems (Active Directory/SSO), public-facing web services and employee endpoints.
-* **Attacker profiles:** (a) opportunistic external attackers using automated tools; (b) organised criminals (ransomware, data theft); (c) malicious or compromised insiders.
-* **Defender constraints:** a small team, so **alert quality matters more than alert volume**.
-* **Frameworks used:** MITRE ATT&CK for naming behaviours; NIST Cybersecurity Framework (Detect / Respond functions) for structure.
+* **What we protect:** customer and employee data, company secrets, login systems, public websites and employee computers.
+* **Who attacks:** (a) random attackers using automatic tools, (b) criminal groups (ransomware, data theft), (c) bad or hacked insiders.
+* **Our limit:** the security team is small, so **a few good alerts are better than many noisy alerts**.
+* **Standards used:** MITRE ATT&CK (a public list of attacker techniques) and the NIST Cybersecurity Framework.
 
-## 2.2 Top-5 threats the system is designed to detect
+## 2.2 Top-5 threats the system looks for
 
-Threats were ranked by *likelihood × impact*, and by whether they leave a **measurable behavioural signal in
-network and authentication metadata** that an ML model can learn from.
+I ranked threats by *how likely* they are and *how much damage* they do. I also checked that each one leaves a
+**visible pattern in network and login data**, because that is what an ML model can learn from.
 
-| Rank | Threat | MITRE ATT&CK | Why it is in the top 5 | Main detection signal |
+| Rank | Threat | MITRE ID | Why it is in the top 5 | Pattern the model looks for |
 |---|---|---|---|---|
-| 1 | **Credential attacks (brute force / credential stuffing)** | T1110 | Stolen or guessed credentials are the most common way into enterprises and the first step of ransomware and data-theft campaigns | High login-failure ratio, many attempts to SSH/RDP/SMB in a short window |
-| 2 | **Command-and-control (C2) beaconing** | T1071 | Malware that has already got in must "phone home"; catching it early limits damage from ransomware and spyware | Machine-regular connection timing, uniform small messages |
-| 3 | **Data exfiltration** | T1041, T1048 | Direct business, legal and reputational impact; the final goal of many intrusions and insider incidents | Very large outbound transfers, off-hours activity, high outbound/inbound ratio |
-| 4 | **Reconnaissance / port scanning** | T1046 | Precedes lateral movement and exploitation; an early-warning signal | Many distinct destination ports/hosts, half-open and reset connections |
-| 5 | **Denial of service (DDoS / flooding)** | T1498 | Directly interrupts revenue-generating services | Extreme connection rate, tiny packets, incomplete handshakes |
+| 1 | **Password attacks (brute force)** | T1110 | Stolen or guessed passwords are the most common way in. Many bigger attacks start here | Many failed logins in a short time on SSH, remote desktop or file sharing |
+| 2 | **Malware "phoning home" (C2 beaconing)** | T1071 | Malware inside the network must contact its boss. Catching this early limits the damage | Connections at perfectly regular times, with small messages of the same size |
+| 3 | **Data theft (exfiltration)** | T1041, T1048 | Huge business and legal damage. Often the final goal of an attack | Very large uploads to outside, especially at night |
+| 4 | **Scanning (reconnaissance)** | T1046 | Attackers first "knock on many doors" to find a weak one. An early warning | Many different ports and machines touched, many half-open connections |
+| 5 | **Flooding (DDoS)** | T1498 | Stops websites and services, so the company loses money | Extremely high number of connections with tiny packets |
 
-## 2.3 Threats considered but not in the top 5
+## 2.3 Threats I did not put in the top 5 (and why)
 
-| Threat | Why it is handled differently |
+| Threat | How it is handled |
 |---|---|
-| **Phishing** (T1566) | Very important, but detected mainly from *email content and sender reputation* rather than network flow features. In the architecture it is covered by the email-gateway data source and an NLP classifier (future work); credential attacks in the top 5 capture its follow-on effect. |
-| **Ransomware encryption** (T1486) | Best detected at the endpoint (EDR: mass file renames, entropy spikes). The network signals that precede it (C2, scanning, credential attacks) are in the top 5. |
-| **Zero-day exploits / supply-chain compromise** | Cannot be named in advance; handled by the unsupervised anomaly detector. |
-| **Insider misuse** | Partly covered by exfiltration and off-hours features; full coverage needs user-behaviour analytics, which raises privacy issues (Section 8). |
+| **Phishing emails** (T1566) | Very important, but found by reading *email content*, not network patterns. It is in the design as a data source and future work |
+| **Ransomware (files being locked)** (T1486) | Best seen on the computer itself. The steps before it (scan, passwords, malware check-in) are already in my top 5 |
+| **Zero-day attacks** | Nobody knows them in advance. The anomaly model tries to notice them |
+| **Insider misuse** | Partly covered by the data-theft and night-time features. Full coverage needs tracking people more closely, which is a privacy problem (Section 8) |
 
-## 2.4 Adversary against the *model*
+## 2.4 Attacks on the AI model itself
 
-The detector is itself a target. Section 6 covers evasion (changing behaviour to look benign), poisoning
-(corrupting training data or analyst labels) and model-extraction (probing to learn how the detector decides).
+The detector can also be attacked. Section 6 explains how: tricking it (evasion), feeding it bad training data (poisoning) and probing it to learn how it decides.
 
 # 3. System Architecture
 
-![End-to-end pipeline. Boxes 1–5 form the detection path, 6–8 the response and learning path.](../results/fig_architecture.png)
+![The full pipeline. Boxes 1 to 5 find attacks. Boxes 6 to 8 respond and learn.](../results/fig_architecture.png)
 
-## 3.1 Data ingestion
+## 3.1 Data collection (ingestion)
 
-* **Sources:** NetFlow/Zeek network metadata, firewall and DNS logs, authentication logs (AD, SSH, VPN), endpoint (EDR) events, email-gateway logs and threat-intelligence feeds.
-* **Transport and storage:** lightweight collectors send events to a message queue (e.g., Apache Kafka) for buffering and replay; raw data lands in a data lake (Parquet) for retraining and investigations.
-* **Quality and privacy at the door:** schema validation, time synchronisation, and **pseudonymisation of user identities and removal of payload content** before storage.
+* **Where data comes from:** network records (NetFlow/Zeek), firewall and DNS logs, login logs, computer-security (EDR) events, email gateway logs and threat-intelligence feeds.
+* **How it is moved and stored:** small collector programs send events to a queue (such as Apache Kafka). Raw data is kept in a data lake for later training and investigation.
+* **Checks and privacy at the start:** check that data is correctly formatted, and **replace names with codes and remove message content** before saving.
 
 ## 3.2 Feature engineering
 
-Raw events are grouped into **one record per source host per 60-second window** and turned into
-{ds['n_features']} behavioural features (Section 4.2). A streaming job (Spark/Flink) computes these windows
-in near real time; the same code produces training features offline, which avoids *training/serving skew*.
+Events are grouped into **one record per computer per 60 seconds**, and turned into
+{ds['n_features']} features (Section 4.2). The same code is used for training and for live use, so the model
+sees the same kind of data in both places.
 
-## 3.3 ML/DL detection layer
+## 3.3 Detection models (ML and deep learning)
 
-| Component | Role | Status |
+| Part | What it does | Status |
 |---|---|---|
-| Random Forest / gradient-boosted trees | Classifies windows into benign or a named attack type | **Implemented** |
-| Isolation Forest (benign-only) | Flags statistically unusual behaviour, including unseen attacks | **Implemented** |
-| Autoencoder (deep) | Learns to reconstruct normal traffic; high reconstruction error = anomaly | Proposed |
-| LSTM / temporal model | Learns sequences across windows (slow campaigns, lateral movement) | Proposed |
-| Rules + threat-intel matching | Instantly blocks known-bad indicators; cheap and precise | Proposed |
-| Ensemble risk scorer | Combines the above into one risk score and priority | Hybrid rule implemented |
+| Random Forest / boosted trees | Says "normal" or the name of the attack | **Built** |
+| Isolation Forest (normal data only) | Flags behaviour that looks unusual, even for new attacks | **Built** |
+| Autoencoder (deep learning) | Learns to rebuild normal traffic. A big error means "unusual" | Proposed |
+| LSTM (deep learning on sequences) | Learns patterns across many minutes, like slow attacks | Proposed |
+| Rules + threat-intel lists | Instantly blocks known bad addresses. Cheap and exact | Proposed |
+| Risk scorer | Combines everything into one risk score | Simple version built |
 
-**Hybrid rule (implemented).** If the Random Forest names an attack with confidence ≥ 50%, the alert carries that
-attack name. If the forest is unsure, or the Isolation Forest finds the window statistically unusual, the window is
-raised as *"unknown anomaly"* for low-priority analyst triage. The hybrid therefore never detects less than the forest alone.
+**How the two built models work together.** If the Random Forest names an attack and is at least 50% sure, the alert carries that name.
+If it is unsure, or the Isolation Forest finds the behaviour unusual, the alert is called *"unknown anomaly"* and goes to a
+low-priority list for a person to check. So the combined system never finds *fewer* attacks than the forest alone.
 
-## 3.4 Alerting
+## 3.4 Alerts
 
-Alerts are sent to the SIEM/SOAR platform with: attack type, risk score, confidence, the plain-language
-explanation (Section 7) and the evidence windows. Severity is derived from the risk score and the criticality of
-the affected asset. Low-confidence and "unknown anomaly" alerts go to a triage queue so that they do not interrupt analysts.
+An alert goes to the security dashboard (SIEM/SOAR) with: attack type, risk score, confidence, a simple explanation (Section 7) and the evidence.
+The importance of the alert depends on the risk score and how valuable the affected computer is.
+Low-confidence and "unknown anomaly" alerts wait in a separate list, so they do not disturb the team.
 
-## 3.5 Response (prevention)
+## 3.5 Response (stopping the attack)
 
-| Tier | Example actions | Who decides |
+| Level | Examples | Who decides |
 |---|---|---|
-| **Automatic** (reversible, low impact) | Rate-limit a source, temporary firewall block, raise logging level, step-up MFA challenge | System, always logged |
-| **Human-approved** (higher impact) | Isolate a host, disable an account, block a subnet | Analyst confirms using the explanation |
-| **Strategic** | Patch, policy change, user training | Security team after incident review |
+| **Automatic** (easy to undo, low risk) | Slow down a source, short firewall block, ask for extra login check (MFA) | The system. Everything is logged |
+| **Needs human approval** (bigger impact) | Cut a computer off the network, disable an account, block a whole network | An analyst, after reading the explanation |
+| **Long-term** | Fix software, change policy, train staff | Security team, after the incident |
 
-## 3.6 Feedback loop and operations
+## 3.6 Learning from feedback
 
-Analyst verdicts (true/false positive) become new labels. Models are retrained on a schedule, with **drift monitoring**
-(feature distributions and alert rates), a **model registry** with rollback, and **adversarial training** (Section 6)
-included in each retraining cycle.
+When analysts say "real attack" or "false alarm", those answers become new training data. The models are retrained regularly.
+We also watch for **drift** (traffic slowly changing over time), keep old model versions for rollback, and repeat adversarial training each time (Section 6).
 
-# 4. Detection Strategy and Feature Engineering
+# 4. Detection Strategy and Features
 
-## 4.1 Attack types and ML strategy
+## 4.1 Which learning method for which attack
 
-| Attack | Learning strategy | Why |
+| Attack | Method | Why |
 |---|---|---|
-| DDoS, port scan, brute force, C2, exfiltration (known) | **Supervised multi-class classification** (Random Forest) | Labelled examples exist; classes have distinct behaviour; the named class directly selects the response playbook |
-| New / unknown behaviour | **Unsupervised anomaly detection** (Isolation Forest on benign data only) | Needs no attack labels; flags what is *unlike normal* |
-| Sequences and slow campaigns | **Deep sequence models** (LSTM / autoencoder), proposed | Capture time dependence the 60 s window cannot |
+| DDoS, scan, password attack, malware check-in, data theft (known) | **Supervised learning:** Random Forest learns from labelled examples | We have examples. The attack name tells us which response to use |
+| New or unknown behaviour | **Unsupervised learning:** Isolation Forest learns only what "normal" looks like | Needs no attack examples. It flags anything unlike normal |
+| Slow, long attacks | **Deep learning on sequences** (proposed) | Can follow patterns over a longer time |
 
-Tree ensembles were chosen as the first model family because they perform very well on tabular data of this type,
-train and predict quickly, handle mixed feature scales without preprocessing and support explanation (Grinsztajn et al., 2022).
+I chose tree models first because they work very well on table-style data, are fast, and are easier to explain (Grinsztajn et al., 2022).
 
-## 4.2 Engineered features and why
+## 4.2 Features I created, and why
 
 | Group | Features | Why they help |
 |---|---|---|
-| **Timing regularity** | `iat_mean`, `iat_std`, `iat_cv` (coefficient of variation of gaps between connections) | Humans and normal applications are irregular (cv ≈ 1); beacon malware is clock-driven (cv near 0) |
-| **Traffic volume** | `n_flows`, `flow_rate`, total outbound/inbound bytes (log), mean bytes per connection, outbound/inbound ratio, packets per flow | Floods have extreme connection counts; exfiltration has extreme outbound volume; beacons have tiny messages |
-| **Target spread** | `n_unique_dst_ip`, `n_unique_dst_port`, `unique_port_ratio` | Scans touch many ports; floods hit one or two |
-| **Login behaviour** | `auth_flow_ratio`, `auth_fail_ratio` (failed ÷ attempted logins on ports 22/3389/445) | Password guessing produces many failures |
-| **Connection flags** | `syn_only_ratio`, `rst_ratio` | Half-open and reset connections are typical of floods and scans |
-| **Time of day** | `hour`, `is_night` | Exfiltration and intrusions favour off-hours, when few people are watching |
-| **Payload shape** | `bytes_cv`, `mean_duration` | Automated tools send near-identical messages; transfers are long-lived |
+| **Timing** | `iat_mean`, `iat_std`, `iat_cv` (how much the gaps between connections vary) | People and normal apps are irregular (value around 1). Malware that checks in on a timer is very regular (value near 0) |
+| **Volume** | number of connections, rate, bytes sent and received, bytes per connection, sent/received ratio | Floods have a huge number of connections. Data theft has a huge upload. Malware check-ins are tiny |
+| **Spread** | number of different machines and ports touched | Scans touch many ports. Floods hit only one or two |
+| **Logins** | share of login attempts, share of failed logins (ports 22, 3389, 445) | Password guessing makes many failures |
+| **Connection flags** | share of half-open and reset connections | Common in floods and scans |
+| **Time of day** | hour, is-night | Attacks and data theft often happen at night when few people watch |
+| **Message shape** | how much message sizes vary, average duration | Automatic tools send nearly identical messages |
 
-Two engineering choices matter: **(1) aggregating over a window** turns individual connections, which look innocent
-alone, into behaviour that is clearly suspicious; **(2) ratios and coefficients of variation** make features comparable across
-hosts of different size and activity. Log transforms tame heavy-tailed byte counts.
+Two ideas matter most. **(1) Grouping into windows:** one connection looks harmless, but 300 connections in a minute do not.
+**(2) Ratios and variation measures:** they let us compare computers of different sizes fairly. Log scaling stops very large numbers from dominating.
 
-# 5. Prototype Implementation and Evaluation
+# 5. Prototype and Results
 
 ## 5.1 Data
 
-Public datasets such as CIC-IDS2017 (Sharafaldin et al., 2018) are the standard choice, but they were
-not available offline in the build environment, so the prototype uses a **synthetic enterprise traffic generator** (`src/data_gen.py`) whose
-behaviour follows published descriptions of each attack. It produces **{ds['n_flows']:,} flows** grouped into
-**{ds['n_windows']:,} host-windows** (70% / 30% stratified train/test split: {ds['train_windows']:,} / {ds['test_windows']:,}).
+Normally one would use a public dataset such as CIC-IDS2017 (Sharafaldin et al., 2018). It was not available offline here,
+so I wrote a **generator of synthetic (made-up) company traffic** (`src/data_gen.py`) that copies the known behaviour of each attack.
+It makes **{ds['n_flows']:,} connections** grouped into **{ds['n_windows']:,} samples** (one computer for 60 seconds).
+70% is used for training ({ds['train_windows']:,}) and 30% for testing ({ds['test_windows']:,}).
 
-![Windows per class](../results/fig_class_dist.png){{width=60%}}
+![Number of samples per class](../results/fig_class_dist.png){{width=60%}}
 
-To avoid an artificially easy problem the generator includes (i) **benign look-alikes** (update heartbeats, nightly backups, authorised
-vulnerability scanners), (ii) **30% stealthy "low-and-slow" variants** of every attack, and (iii) **1.5% label noise**. Without these, the
-Random Forest scored 100% on every class, which is a warning sign rather than a success.
+To stop the problem from being too easy I added: (i) **normal activities that look suspicious** (update checks, nightly backups, approved security scanners),
+(ii) **30% "slow and quiet" versions** of every attack, and (iii) **1.5% wrong labels**. My first version scored 100% on everything. That is a warning sign, not a success.
 
-## 5.2 Random Forest (supervised)
+## 5.2 Random Forest results
 
-Overall accuracy **{pc(rf['accuracy'])}**, macro-F1 **{rf['macro_f1']:.3f}**, benign false-positive rate **{pc(rf['benign_false_positive_rate'])}**, attack detection rate **{pc(rf['attack_detection_rate'])}**.
+Accuracy **{pc(rf['accuracy'])}**, macro-F1 **{rf['macro_f1']:.3f}**, false alarms on normal traffic **{pc(rf['benign_false_positive_rate'])}**, attacks caught **{pc(rf['attack_detection_rate'])}**.
+(Precision = of the alerts raised, how many were right. Recall = of the real attacks, how many were found. F1 combines both.)
 
-| Class | Precision | Recall | F1 | Test windows |
+| Class | Precision | Recall | F1 | Test samples |
 |---|---|---|---|---|
 {per_class_rows}
 
-![Confusion matrix](../results/fig_confusion.png){{width=62%}}
+![Confusion matrix: rows are the true class, columns are what the model said](../results/fig_confusion.png){{width=62%}}
 
-**What drives the decisions?** Shuffling a whole feature group at a time (features in a group are correlated, so shuffling one alone understates its value):
+**Which behaviours matter most?** I shuffled the values of one whole group at a time and measured how much the score dropped. A bigger drop means the group is more important.
 
-| Feature group | Drop in macro-F1 when shuffled |
+| Feature group | Score drop when shuffled |
 |---|---|
 {gi_rows}
 
-![Group permutation importance](../results/fig_importance.png){{width=70%}}
+![Importance of each feature group](../results/fig_importance.png){{width=70%}}
 
-*{top_group}* dominates, partly because it contains the most (eight) features. Login behaviour is the second most important group, as expected for brute force.
+*{top_group}* is on top, partly because it has the most features (eight). *Login behaviour* is second, which makes sense for password attacks.
 
-## 5.3 Isolation Forest and the hybrid
+## 5.3 Isolation Forest and the two models together
 
-The Isolation Forest sees **only benign training data** (it separates attack from benign with ROC-AUC {iso['roc_auc']:.3f} when ranking all windows); its alert threshold is calibrated on a held-out slice of benign windows so that about 3% of benign traffic is flagged.
-On benign test windows it raises an alert **{pc(iso['benign_false_positive_rate'])}** of the time.
+The Isolation Forest sees **only normal traffic during training** (when ranking all samples it separates attack from normal with ROC-AUC {iso['roc_auc']:.3f}; 1.0 would be perfect).
+I set its alert level so that about 3% of normal traffic is flagged. On normal test samples it raised an alert **{pc(iso['benign_false_positive_rate'])}** of the time.
 
-| Attack | Isolation Forest alone | Hybrid (RF + IF) |
+| Attack | Isolation Forest alone | Both models together |
 |---|---|---|
 {iso_rows}
 
-The hybrid raises benign false positives from {pc(rf['benign_false_positive_rate'])} to **{pc(hy['benign_false_positive_rate'])}**. This is why anomaly alerts are labelled
-*"unknown anomaly"* and routed to a low-priority queue rather than triggering automatic action.
+Using both models raises false alarms on normal traffic from {pc(rf['benign_false_positive_rate'])} to **{pc(hy['benign_false_positive_rate'])}**.
+That is why these alerts are called *"unknown anomaly"* and go to a low-priority list instead of causing automatic action.
 
-**Where do the false alarms come from?** Almost entirely from legitimate-but-unusual activity, not from ordinary traffic:
+**Where do the false alarms come from?** Almost all come from normal-but-unusual activity:
 
-| Benign activity type | Share flagged by hybrid |
+| Normal activity type | Share flagged |
 |---|---|
-| Normal user/application traffic | {pc(hy['false_alarm_rate_by_benign_type']['normal'])} |
-| Software-update / telemetry heartbeats | {pc(hy['false_alarm_rate_by_benign_type']['heartbeat'])} |
-| Nightly backups and large uploads | {pc(hy['false_alarm_rate_by_benign_type']['backup'])} |
-| Authorised vulnerability scanners | {pc(hy['false_alarm_rate_by_benign_type']['scanner_tool'])} |
+| Ordinary user and app traffic | {pc(hy['false_alarm_rate_by_benign_type']['normal'])} |
+| Software update and telemetry check-ins | {pc(hy['false_alarm_rate_by_benign_type']['heartbeat'])} |
+| Nightly backups and big uploads | {pc(hy['false_alarm_rate_by_benign_type']['backup'])} |
+| Approved security scanners | {pc(hy['false_alarm_rate_by_benign_type']['scanner_tool'])} |
 
-This is useful operationally: adding **asset context** (a whitelist of the backup server and the approved scanner, with their schedules) would remove most
-false alarms without touching real detections. It also shows why benign look-alikes must be present in training data.
+This is useful: if we tell the system about the backup server and the approved scanner (and their schedules), most false alarms would disappear
+without hurting real detections.
 
-![Anomaly scores](../results/fig_iforest.png){{width=62%}}
+![Anomaly scores: normal vs attack](../results/fig_iforest.png){{width=62%}}
 
-## 5.4 Zero-day simulation
+## 5.4 Test with "new" attacks (zero-day simulation)
 
-For each attack in turn, the model was retrained **without any examples of that attack**, then asked whether the unseen attack is flagged as suspicious.
-(For the Random Forest, "flagged" includes being labelled as a *different* attack, which is detection but wrong naming.)
+For each attack, I trained the model **without any example of that attack**, then checked whether the unseen attack was still flagged.
+(For the Random Forest, being labelled as a *different* attack also counts as "flagged", though the name is wrong.)
 
-| Held-out attack | RF (never saw it) | Isolation Forest | Hybrid |
+| Hidden attack | Random Forest (never saw it) | Isolation Forest | Both together |
 |---|---|---|---|
 {zd_rows}
 
-![Zero-day simulation](../results/fig_zero_day.png){{width=68%}}
+![Detection of attacks that were hidden during training](../results/fig_zero_day.png){{width=68%}}
 
-**Honest reading.** At a strict false-alarm budget of about 3% of benign traffic, the Isolation Forest is a **weak detector of unseen attacks**: it flags
-{pc0(zd['portscan']['iforest_only'])} of unseen port scans, {pc0(zd['ddos']['iforest_only'])} of DDoS, and only {pc0(zd['exfiltration']['iforest_only'])},
-{pc0(zd['bruteforce']['iforest_only'])} and {pc0(zd['c2_beacon']['iforest_only'])} of exfiltration, brute force and C2 beaconing. The stealthy attacks sit inside the normal range on any single feature, so a model
-that only knows "normal" cannot separate them. The hybrid adds little over the Random Forest in this test. The RF-only bars look high for some classes only because an unseen attack is often
-labelled as a *similar known* attack (for example, DDoS as port scan): the alert fires, but with the wrong name and playbook.
-The practical lesson is that unsupervised anomaly detection is a **safety net, not a substitute for supervised models**, a well-known limitation of anomaly-based intrusion detection (Sommer & Paxson, 2010).
-Section 9 lists improvements (per-host baselines, sequence models, a higher false-alarm budget for the triage queue).
+**Honest conclusion.** With a strict limit of about 3% false alarms, the Isolation Forest is **weak against new attacks**. It flags
+{pc0(zd['portscan']['iforest_only'])} of unseen scans and {pc0(zd['ddos']['iforest_only'])} of floods, but only {pc0(zd['exfiltration']['iforest_only'])},
+{pc0(zd['bruteforce']['iforest_only'])} and {pc0(zd['c2_beacon']['iforest_only'])} of data theft, password attacks and malware check-ins.
+Slow and quiet attacks look normal on every single measurement, so a model that only knows "normal" cannot separate them.
+The Random Forest bars look high only because it often calls a new attack by the name of a *similar known* attack (for example, a flood called a scan).
+The alert fires, but with the wrong name and the wrong response.
+So anomaly detection is a **safety net, not a replacement** for supervised models (Sommer & Paxson, 2010).
+Section 9 lists ways to improve it.
 
-# 6. Adversarial Attacks on the System and Mitigation
+# 6. Attacks on the AI System and How to Defend
 
-## 6.1 How adversaries can compromise the system
+## 6.1 How an attacker can beat the system
 
-| Attack | What the attacker does | Effect |
+| Attack | What the attacker does | Result |
 |---|---|---|
-| **Evasion** (test time) | Changes behaviour so malicious windows look benign: adds timing jitter, pads messages, works in office hours, completes handshakes, dilutes failed logins with valid ones | Attack goes undetected |
-| **Poisoning** (training time) | Injects crafted traffic that is later labelled benign, or flips analyst labels | Model learns to ignore the attack; a backdoor |
-| **Model extraction / probing** | Sends test traffic and watches which is blocked | Attacker learns the decision boundary and then evades |
-| **Alert flooding** | Triggers many false positives on purpose | Analyst fatigue; real alert is missed |
+| **Evasion** (at detection time) | Changes behaviour to look normal: adds random delays, pads messages, works in office hours, completes handshakes, mixes in successful logins | The attack goes unnoticed |
+| **Poisoning** (at training time) | Sends crafted traffic that gets learned as "normal", or flips labels | The model learns to ignore the attack |
+| **Probing / model stealing** | Sends test traffic and watches what gets blocked | Learns the model's limits, then avoids them |
+| **Alert flooding** | Causes many false alarms on purpose | The team gets tired and misses the real alert |
 
-## 6.2 Experiment: black-box evasion attack
+## 6.2 My experiment: an evasion attack
 
-**Attacker model.** Label-only access (the attacker only learns "blocked or not"). For every attack window, the attacker tries
-**{ad['queries_per_window']} behavioural configurations** built from six knobs: slow down (but keep ≥ 40% of attack intensity), timing jitter, message padding, daytime shift,
-login dilution and handshake completion (`src/adversarial.py`). The attack **succeeds** if *any* configuration is classified benign.
-The knobs modify the engineered features consistently; this is a feature-space approximation of what real tooling could do, **not** a full traffic-level attack.
+**The attacker.** It can only see "blocked" or "not blocked". For every attack sample, it tries
+**{ad['queries_per_window']} different settings** of six "knobs": slow down (but keep at least 40% of attack strength), add random delay, pad messages,
+move to daytime, mix in good logins, and complete handshakes (`src/adversarial.py`).
+The attack **wins** if *any* setting is classified as normal.
+The knobs change the features in a consistent way. This is an approximation in feature space, **not** a full attack on real network packets.
 
-**Mitigation: adversarial training.** Variants that fooled the first model were added to the training set with their *true* label
-({ad['adversarial_training_samples_added']} samples), and the forest was retrained. The defended model was then attacked with **new** random configurations it had never seen.
+**The defence: adversarial training.** I took the tricked samples, gave them their *true* attack label ({ad['adversarial_training_samples_added']} samples), added them to the training data and retrained.
+Then I attacked the new model with **new random settings** it had never seen.
 
-| Attack | Baseline detection | Evasion: RF | Evasion: Hybrid | Evasion: RF + adv. training | Evasion: Hybrid + adv. training |
+| Attack | Caught without tricks | Tricked: RF | Tricked: both models | Tricked: RF + adv. training | Tricked: both + adv. training |
 |---|---|---|---|---|---|
 {ev_rows}
 
-(Evasion rate is measured among windows that were detected without any evasion attempt; lower is better.)
+(Numbers show the share of attacks that were first caught but then hidden by the trick. Lower is better.)
 
-![Evasion results](../results/fig_evasion.png){{width=72%}}
+![How often the attacker succeeded](../results/fig_evasion.png){{width=72%}}
 
-**Findings.**
+**What I found.**
 
-1. **C2 beaconing is trivially evaded** by adding timing jitter; the undefended forest relied heavily on timing regularity. This mirrors real attacker tooling, which commonly offers a "jitter" setting.
-2. Volume-, spread- and login-based attacks resisted these knobs, because evading them means giving up most of the attack's effect (the ≥ 40% intensity limit). A patient attacker willing to slow down much further is **not** modelled and would probably get through; such "low-and-slow" campaigns need long-horizon detection.
-3. **Adversarial training** brought the overall evasion rate from **{pc0(ad['rf_undefended']['ALL']['evasion_success'])} to {pc0(ad['rf_adv_trained']['ALL']['evasion_success'])}**. The cost on clean data was small: macro-F1 {rf['macro_f1']:.3f} → {ca['macro_f1']:.3f}, benign false-positive rate {pc(rf['benign_false_positive_rate'])} → {pc(ca['benign_false_positive_rate'])}.
+1. **Malware check-ins are easy to hide.** Adding random delays was enough, because the plain model leaned heavily on perfectly regular timing. Real attack tools have a "jitter" setting that does exactly this.
+2. Attacks based on volume, spread or failed logins resisted these tricks, because hiding them means giving up most of their strength (my 40% limit). An attacker willing to go *much* slower is **not tested** here and would probably get through. Such slow attacks need longer-term detection.
+3. **Adversarial training** reduced the overall success of the attacker from **{pc0(ad['rf_undefended']['ALL']['evasion_success'])} to {pc0(ad['rf_adv_trained']['ALL']['evasion_success'])}**. The cost was small: macro-F1 {rf['macro_f1']:.3f} → {ca['macro_f1']:.3f}, false alarms {pc(rf['benign_false_positive_rate'])} → {pc(ca['benign_false_positive_rate'])}.
 
-**Caveat.** The defence generalised to *new random configurations from the same family of knobs*. An attacker using a **different strategy** is not covered, so adversarial training must be repeated as new evasion techniques appear.
+**Warning.** The defence worked on *new settings of the same kinds of tricks*. An attacker with a **completely different method** is not covered. Adversarial training must be repeated as new tricks appear.
 
-## 6.3 Layered mitigations (beyond the experiment)
+## 6.3 More ways to protect the model
 
-* **Diverse detectors**: the hybrid design means the attacker must beat several models with different weaknesses.
-* **Hidden decision thresholds and rate-limited feedback**: do not tell outsiders which configuration was blocked, which slows probing.
-* **Data integrity**: signed, access-controlled training data; label review for samples that move a decision boundary; hold-out "canary" attack sets to detect poisoning.
-* **Robust features**: prefer features that are costly for the attacker to change (e.g., volume of data actually transferred) over easily faked ones (e.g., a single timing statistic).
-* **Monitoring and retraining**: alert-rate and drift dashboards; red-team exercises run against the detector.
+* **Use different detectors:** the attacker must beat several models that fail in different ways.
+* **Do not reveal the rules:** hide thresholds and limit feedback, so probing is slow.
+* **Protect the training data:** control who can change it, review labels that shift the model a lot, and keep a "canary" set of known attacks that must always be detected.
+* **Use hard-to-fake features:** prefer facts that cost the attacker something to change (like how much data really left) over easy ones (like one timing number).
+* **Keep watching:** dashboards for alert rates and drift, and regular red-team tests against the detector.
 
-# 7. Explainable AI (XAI): Explaining an Alert to a Non-Technical Stakeholder
+# 7. Explainable AI (XAI): Explaining an Alert to a Non-Technical Person
 
 ## 7.1 Method
 
-The prototype uses **group occlusion**, a model-agnostic local explanation in the same family as LIME (Ribeiro et al., 2016) and SHAP (Lundberg & Lee, 2017). For an alert:
+I use **group occlusion**. It is a simple method of the same family as LIME (Ribeiro et al., 2016) and SHAP (Lundberg & Lee, 2017). For one alert:
 
-1. Take the predicted attack class and its probability.
-2. Replace one feature **group** (timing, volume, login behaviour, …) with the *typical benign value*.
-3. The drop in probability is that group's **influence** on the alert.
-4. The top influences are translated into plain sentences, using the actual numbers and comparing them to what is normal, plus a recommended action (`src/explain.py`).
+1. Take the attack name the model chose and how sure it is.
+2. Replace one feature group (timing, volume, logins, and so on) with *normal* values.
+3. See how much the model's confidence drops. A big drop means that group mattered a lot.
+4. Turn the top groups into plain sentences using the real numbers and a "normal" comparison, and add a recommended action (`src/explain.py`).
 
-Groups are used rather than single features because related features move together, and because "login behaviour" means more to a manager than `auth_fail_ratio`.
+I use groups, not single features, because related features move together, and because "login behaviour" means more to a manager than `auth_fail_ratio`.
 
-## 7.2 Worked example (generated by the prototype)
+## 7.2 Real example from the prototype
 
-The following alert was produced for a real test window from the prototype's output (`results/example_alerts.txt`):
+This alert was created for a real test sample (see `results/example_alerts.txt`):
 
 ```
 {ALERT_C2}
 ```
 
-**How this is communicated to a non-technical stakeholder (for example, a department head).**
+**What I would say to a non-technical person (for example, a department head):**
 
-> "Our monitoring system noticed that one computer in your department is contacting an outside server at almost perfectly regular intervals, with
-> messages of nearly identical size, as if on a timer. People do not browse that way; some malware does, in order to check in for instructions. The system
-> is highly confident, but it is a statistical judgement, not proof. We recommend temporarily disconnecting that computer and scanning it. This
-> should take about an hour, and your colleague's work will be backed up first."
+> "Our monitoring system noticed that one computer in your department is contacting an outside server at almost perfectly regular times,
+> with messages of nearly the same size, like it is following a timer. People do not use computers like that, but some malware does when it checks in for orders.
+> The system is very sure, but this is a judgement, not proof. We suggest disconnecting that computer and scanning it. It should take about an hour,
+> and we will back up your colleague's work first."
 
-**Design principles:** (i) say what happened, in everyday language; (ii) give the evidence with a "normal" comparison; (iii) state the confidence and its limits;
-(iv) recommend a concrete action; (v) keep the human in control of high-impact actions.
+**Rules I follow for good explanations:** (i) say what happened in everyday words, (ii) show the evidence next to what is normal, (iii) say how sure we are and that it can be wrong,
+(iv) suggest one clear action, (v) let a human decide on big actions.
 
 ## 7.3 Limits of the explanation
 
-Occlusion explains what the *model* relied on, not the attacker's real intent; it can be misled by correlated features; and explanations themselves can reveal how to evade
-the model, so detailed explanations are shown to authorised staff and simplified for broad audiences.
+It shows what the *model* used, not what the attacker wanted. It can be confused by features that move together.
+Detailed explanations could also help an attacker, so full details are for authorised staff and a simpler version is for everyone else.
 
 # 8. Ethical and Privacy Concerns
 
-**Primary concern: employee surveillance and the privacy of monitored data.**
-A system that analyses who connects to what, when, and how often is effectively a record of employees' behaviour. Even without reading message
-content, metadata can reveal health appointments, job searches, union activity or personal relationships. Risks include **function creep** (data collected for
-security later used for performance management), **chilling effects** on employees, and **insider abuse** of the security team's own access.
+**Main concern: watching employees and protecting their data.**
+A system that studies who connects to what, when and how often is also a record of people's behaviour. Even without reading messages,
+this data can show doctor visits, job hunting, union activity or personal relationships. The risks are:
+**function creep** (data collected for security later used to judge performance), **fear and loss of trust** among staff, and **misuse by insiders** who have access to the data.
 
-**Mitigations built into the design.**
+**How the design reduces these risks.**
 
-| Principle | Implementation |
+| Principle | What we do |
 |---|---|
-| **Data minimisation** | Metadata only; no payload or message content; only the {ds['n_features']} behavioural features are retained for modelling |
-| **Pseudonymisation** | User and host identities replaced with tokens; re-identification only by an authorised analyst for a confirmed alert |
-| **Purpose limitation** | Written policy that detection data is used for security only, never HR or performance evaluation |
-| **Retention limits** | Raw logs kept for a defined short period; aggregated features kept longer |
-| **Access control and audit** | Role-based access; every de-pseudonymisation and every automated action is logged and reviewable |
-| **Transparency** | Employees are informed through an acceptable-use and monitoring policy |
-| **Impact assessment** | A data protection impact assessment before deployment |
+| **Collect less** | Only connection details. No message content. Only the {ds['n_features']} features are kept for modelling |
+| **Hide identities** | Replace user and computer names with codes. Only an authorised analyst can look up the real name, and only for a confirmed alert |
+| **Limited purpose** | A written rule: this data is for security only, never for HR or performance reviews |
+| **Limited storage time** | Raw logs are deleted after a short period. Summary features are kept longer |
+| **Access control and logs** | Only certain roles can see data. Every name lookup and automatic action is recorded |
+| **Be open** | Tell employees about the monitoring through a clear policy |
+| **Check before launch** | Do a data protection impact assessment first |
 
-**Legal context** (to be confirmed with the organisation's legal counsel): in India, the **Digital Personal Data Protection Act, 2023** governs
-processing of digital personal data and expects lawful purpose, purpose limitation and reasonable security safeguards; if the enterprise has EU data subjects or staff, the
-**GDPR** applies, including data minimisation, the DPIA requirement and restrictions on solely automated decisions with significant effects.
+**Laws** (please confirm with the company's legal team): in India, the **Digital Personal Data Protection Act, 2023** covers personal data. It expects a lawful purpose,
+use only for that purpose, and reasonable security. If the company has people in the EU, the **GDPR** also applies: collect only what you need, do an impact assessment, and be careful with decisions made only by machines.
 
-**Related ethical concerns.**
+**Other ethical points.**
 
-* **False positives have human costs**: a wrongly flagged employee or a wrongly isolated machine. The prototype's hybrid raises benign false positives to {pc(hy['benign_false_positive_rate'])}, which is a reason for tiered response and human review.
-* **Bias**: traffic patterns of night-shift staff, remote workers or technical staff (who legitimately scan or move large files) look "unusual"; their alert rates should be monitored and the model audited for disproportionate flags.
-* **Accountability**: automated blocking must have a named owner, an appeal path and an audit trail.
+* **False alarms hurt real people:** a wrongly flagged employee or a wrongly disconnected computer. My two-model setup has {pc(hy['benign_false_positive_rate'])} false alarms, so risky actions need human review.
+* **Fairness:** night-shift staff, remote workers and technical staff (who may scan networks or move big files for work) can look "unusual". Their alert rates should be checked for unfair patterns.
+* **Responsibility:** automatic blocking needs a named owner, a way to appeal, and a record of what happened.
 
 # 9. Limitations and Future Work
 
-* **Synthetic data.** The prototype's numbers show that the *design works on data with known structure*; they **do not predict real-world performance**, which will be lower and must be measured on real or public benchmark data (e.g., CIC-IDS2017) and on the enterprise's own traffic.
-* **Random split.** Windows are split randomly; real deployments need *time-based* validation to account for concept drift.
-* **Feature-space adversary.** The evasion experiment perturbs features rather than real packets.
-* **Weak anomaly detector on stealthy attacks** (Section 5.4); to be improved with per-host baselines, autoencoders and sequence models.
-* **Not implemented:** the deep-learning models, phishing/NLP classifier, live streaming pipeline and SOAR integration are designed but not built.
-* **Future work:** evaluation on CIC-IDS2017; SHAP for the Random Forest; poisoning experiments; online learning with analyst feedback; cost-sensitive thresholds.
+* **Synthetic data.** The results show that the *design works on data with a known pattern*. They **do not predict real-world accuracy**, which will be lower. It must be tested on real data or a public dataset (such as CIC-IDS2017).
+* **Random split.** Real systems should be tested on *newer* data than they were trained on, because traffic changes over time.
+* **Attack tested on features only.** The evasion test changes features, not real network packets.
+* **Weak on quiet attacks.** The Isolation Forest struggles with slow and quiet attacks (Section 5.4). Better options: a separate baseline for each computer, autoencoders and sequence models.
+* **Not built yet:** the deep-learning models, the phishing email classifier, the live streaming pipeline and the SOAR link are designed but not built.
+* **Next steps:** test on CIC-IDS2017, use SHAP on the Random Forest, test poisoning attacks, learn from analyst feedback, and use costs of mistakes to choose thresholds.
 
 # 10. Conclusion
 
-The report designed an end-to-end AI-based threat detection and prevention system for a mid-sized enterprise, centred on five threats that leave
-behavioural traces in network metadata. A hybrid of supervised and unsupervised models, trained on engineered host-window features, detected known attacks with a macro-F1 of {rf['macro_f1']:.3f} on
-synthetic data, while the experiments exposed realistic weaknesses: timing-based detection is easy to evade, unsupervised anomaly detection struggles with stealthy attacks and the hybrid adds false alarms.
-Adversarial training, tiered human-in-the-loop response, plain-language explanations and privacy-by-design controls address these weaknesses.
-The design treats a security model as a system that *attackers will study, employees will be affected by and analysts must trust*.
+I designed an AI system for finding and stopping attacks in a mid-sized company. It focuses on five threats that leave visible patterns in network data.
+Two models work together, trained on features built from one-minute activity of each computer. On synthetic data it found known attacks with macro-F1 {rf['macro_f1']:.3f}.
+The experiments also showed real weaknesses: timing-based detection is easy to trick, the anomaly model misses quiet attacks, and using both models adds false alarms.
+Adversarial training, human approval for risky actions, simple explanations and privacy-first rules help to handle these weaknesses.
+The main lesson is that a security model is a system that *attackers will study, employees will be affected by, and analysts must be able to trust*.
 
 # References
 
@@ -420,16 +426,16 @@ The design treats a security model as a system that *attackers will study, emplo
 13. Regulation (EU) 2016/679 (General Data Protection Regulation).
 14. Government of India. *Digital Personal Data Protection Act, 2023*.
 
-# Appendix A. Reproducing the results
+# Appendix A. How to run the project again
 
 ```
 pip install -r requirements.txt
-python src/run_all.py        # data -> features -> models -> adversarial -> XAI  (about 1-2 min)
-python src/diagrams.py       # architecture figure
+python src/run_all.py        # data -> features -> models -> attack test -> explanations (about 1-2 minutes)
+python src/diagrams.py       # architecture picture
 python report/build_report.py
 ```
 
-Random seeds are fixed (`SEED = 42`), so the numbers in this report are reproducible.
+Random seeds are fixed (`SEED = 42`), so you get the same numbers every time.
 """
 
 (ROOT / "report/Capstone_Report.md").write_text(REPORT, encoding="utf-8")
