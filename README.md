@@ -3,7 +3,7 @@
 Design and working prototype of an AI/ML threat-detection system for a mid-sized enterprise.
 **Full report:** [`report/Capstone_Report.pdf`](report/Capstone_Report.pdf) (Markdown version: [`report/Capstone_Report.md`](report/Capstone_Report.md))
 
-> **Student:** [Your Name] · **Roll No.:** [Your Roll No.] · **Course:** [Course Name]
+> **Student:** Tanishq · **Roll No.:** 2401010299 · **Course:** BTech CSE core
 
 ## What this project covers (maps to the capstone brief)
 
