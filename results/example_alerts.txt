@@ -1,0 +1,35 @@
+=== Example alert for true class: c2_beacon ===
+ALERT — the system believes this host is performing robot-like 'phone home' traffic (possible malware command-and-control).
+Confidence: 100%.
+
+Why the system thinks so:
+  • [Traffic volume] Only small messages (~308 bytes per connection vs ~2554 normally)  (influence +78 pts)
+  • [Payload shape] Messages are almost identical in size (variation 0.12) - typical of automated tools  (influence +42 pts)
+  • [Timing regularity] Connections occur every ~4.1s with variation of only 0.13 (normal traffic is irregular: ~0.9)  (influence +21 pts)
+
+Recommended action: Isolate the computer from the network and start an endpoint malware scan.
+Note: this is a statistical judgement, not proof. An analyst should confirm before any irreversible action.
+
+=== Example alert for true class: bruteforce ===
+ALERT — the system believes this host is performing repeated password guessing against a login service (brute force).
+Confidence: 100%.
+
+Why the system thinks so:
+  • [Login behaviour] 33% of login attempts failed (normal: ~0%)  (influence +53 pts)
+  • [Traffic volume] Only small messages (~1603 bytes per connection vs ~2554 normally)  (influence +49 pts)
+  • [Payload shape] Messages are almost identical in size (variation 0.25) - typical of automated tools  (influence +22 pts)
+
+Recommended action: Lock the targeted account, force a password reset and enable MFA.
+Note: this is a statistical judgement, not proof. An analyst should confirm before any irreversible action.
+
+=== Example alert for true class: exfiltration ===
+ALERT — the system believes this host is performing an unusually large upload to an outside destination (possible data theft).
+Confidence: 100%.
+
+Why the system thinks so:
+  • [Traffic volume] ≈3.9 MB sent out in 60 s (normal: ~0.05 MB)  (influence +90 pts)
+  • [Payload shape] Connection durations/sizes are unusual (avg duration 10.0s)  (influence +18 pts)
+  • [Target spread] Touched 4 different ports on 2 machine(s) (normal: ~5 ports)  (influence +7 pts)
+
+Recommended action: Pause the transfer, isolate the device and contact the data owner to confirm.
+Note: this is a statistical judgement, not proof. An analyst should confirm before any irreversible action.

@@ -1,0 +1,269 @@
+{
+  "dataset": {
+    "n_flows": 254236,
+    "n_windows": 6000,
+    "n_features": 22,
+    "windows_per_class": {
+      "benign": 4195,
+      "bruteforce": 386,
+      "c2_beacon": 364,
+      "portscan": 363,
+      "ddos": 347,
+      "exfiltration": 345
+    },
+    "train_windows": 4200,
+    "test_windows": 1800
+  },
+  "rf": {
+    "accuracy": 0.9833333333333333,
+    "macro_f1": 0.9709077852372241,
+    "per_class": {
+      "benign": {
+        "precision": 0.9843014128728415,
+        "recall": 0.9960285941223193,
+        "f1-score": 0.9901302803000395,
+        "support": 1259.0
+      },
+      "ddos": {
+        "precision": 0.9696969696969697,
+        "recall": 0.9230769230769231,
+        "f1-score": 0.9458128078817734,
+        "support": 104.0
+      },
+      "portscan": {
+        "precision": 0.9719626168224299,
+        "recall": 0.9541284403669725,
+        "f1-score": 0.9629629629629629,
+        "support": 109.0
+      },
+      "bruteforce": {
+        "precision": 0.9823008849557522,
+        "recall": 0.9568965517241379,
+        "f1-score": 0.9694323144104804,
+        "support": 116.0
+      },
+      "c2_beacon": {
+        "precision": 1.0,
+        "recall": 0.9541284403669725,
+        "f1-score": 0.9765258215962441,
+        "support": 109.0
+      },
+      "exfiltration": {
+        "precision": 0.9805825242718447,
+        "recall": 0.9805825242718447,
+        "f1-score": 0.9805825242718447,
+        "support": 103.0
+      }
+    },
+    "benign_false_positive_rate": 0.003971405877680699,
+    "attack_detection_rate": 0.9630314232902033
+  },
+  "iforest": {
+    "roc_auc": 0.9102770587812116,
+    "benign_false_positive_rate": 0.043685464654487687,
+    "detection_rate_by_class": {
+      "ddos": 0.25961538461538464,
+      "portscan": 0.6605504587155964,
+      "bruteforce": 0.008620689655172414,
+      "c2_beacon": 0.009174311926605505,
+      "exfiltration": 0.0970873786407767
+    }
+  },
+  "hybrid": {
+    "benign_false_positive_rate": 0.04686258935663225,
+    "attack_detection_rate": 0.9630314232902033,
+    "detection_rate_by_class": {
+      "ddos": 0.9326923076923077,
+      "portscan": 0.9541284403669725,
+      "bruteforce": 0.9741379310344828,
+      "c2_beacon": 0.963302752293578,
+      "exfiltration": 0.9902912621359223
+    },
+    "false_alarm_rate_by_benign_type": {
+      "normal": 0.0,
+      "heartbeat": 0.0,
+      "backup": 0.34782608695652173,
+      "scanner_tool": 0.6326530612244898
+    },
+    "share_caught_by_anomaly_net": 0.0
+  },
+  "zero_day": {
+    "ddos": {
+      "rf_only": 0.9326923076923077,
+      "iforest_only": 0.25961538461538464,
+      "hybrid": 0.9326923076923077
+    },
+    "portscan": {
+      "rf_only": 0.9541284403669725,
+      "iforest_only": 0.6605504587155964,
+      "hybrid": 0.9541284403669725
+    },
+    "bruteforce": {
+      "rf_only": 0.6293103448275862,
+      "iforest_only": 0.008620689655172414,
+      "hybrid": 0.6293103448275862
+    },
+    "c2_beacon": {
+      "rf_only": 0.3119266055045872,
+      "iforest_only": 0.009174311926605505,
+      "hybrid": 0.3119266055045872
+    },
+    "exfiltration": {
+      "rf_only": 0.5631067961165048,
+      "iforest_only": 0.0970873786407767,
+      "hybrid": 0.6504854368932039
+    }
+  },
+  "group_importance": {
+    "Traffic volume": 0.5947995147089145,
+    "Login behaviour": 0.08507042351081609,
+    "Target spread": 0.009332559115197193,
+    "Payload shape": 0.0020255726252695005,
+    "Timing regularity": 0.00032243066947637013,
+    "Connection flags": 0.0,
+    "Time of day": 0.0
+  },
+  "adversarial": {
+    "queries_per_window": 300,
+    "adversarial_training_samples_added": 561,
+    "rf_undefended": {
+      "bruteforce": {
+        "n": 116,
+        "baseline_detection": 0.9741379310344828,
+        "evasion_success": 0.0
+      },
+      "c2_beacon": {
+        "n": 109,
+        "baseline_detection": 0.963302752293578,
+        "evasion_success": 0.9904761904761905
+      },
+      "ddos": {
+        "n": 104,
+        "baseline_detection": 0.9326923076923077,
+        "evasion_success": 0.0
+      },
+      "exfiltration": {
+        "n": 103,
+        "baseline_detection": 0.9902912621359223,
+        "evasion_success": 0.0
+      },
+      "portscan": {
+        "n": 109,
+        "baseline_detection": 0.9541284403669725,
+        "evasion_success": 0.0
+      },
+      "ALL": {
+        "n": 541,
+        "baseline_detection": 0.9630314232902033,
+        "evasion_success": 0.19961612284069097
+      }
+    },
+    "hybrid_undefended": {
+      "bruteforce": {
+        "n": 116,
+        "baseline_detection": 0.9741379310344828,
+        "evasion_success": 0.0
+      },
+      "c2_beacon": {
+        "n": 109,
+        "baseline_detection": 0.963302752293578,
+        "evasion_success": 0.9904761904761905
+      },
+      "ddos": {
+        "n": 104,
+        "baseline_detection": 0.9326923076923077,
+        "evasion_success": 0.0
+      },
+      "exfiltration": {
+        "n": 103,
+        "baseline_detection": 0.9902912621359223,
+        "evasion_success": 0.0
+      },
+      "portscan": {
+        "n": 109,
+        "baseline_detection": 0.9541284403669725,
+        "evasion_success": 0.0
+      },
+      "ALL": {
+        "n": 541,
+        "baseline_detection": 0.9630314232902033,
+        "evasion_success": 0.19961612284069097
+      }
+    },
+    "rf_adv_trained": {
+      "bruteforce": {
+        "n": 116,
+        "baseline_detection": 0.9741379310344828,
+        "evasion_success": 0.0
+      },
+      "c2_beacon": {
+        "n": 109,
+        "baseline_detection": 0.963302752293578,
+        "evasion_success": 0.0
+      },
+      "ddos": {
+        "n": 104,
+        "baseline_detection": 0.9326923076923077,
+        "evasion_success": 0.0
+      },
+      "exfiltration": {
+        "n": 103,
+        "baseline_detection": 0.9902912621359223,
+        "evasion_success": 0.0
+      },
+      "portscan": {
+        "n": 109,
+        "baseline_detection": 0.9541284403669725,
+        "evasion_success": 0.0
+      },
+      "ALL": {
+        "n": 541,
+        "baseline_detection": 0.9630314232902033,
+        "evasion_success": 0.0
+      }
+    },
+    "hybrid_adv_trained": {
+      "bruteforce": {
+        "n": 116,
+        "baseline_detection": 0.9741379310344828,
+        "evasion_success": 0.0
+      },
+      "c2_beacon": {
+        "n": 109,
+        "baseline_detection": 0.963302752293578,
+        "evasion_success": 0.0
+      },
+      "ddos": {
+        "n": 104,
+        "baseline_detection": 0.9326923076923077,
+        "evasion_success": 0.0
+      },
+      "exfiltration": {
+        "n": 103,
+        "baseline_detection": 0.9902912621359223,
+        "evasion_success": 0.0
+      },
+      "portscan": {
+        "n": 109,
+        "baseline_detection": 0.9541284403669725,
+        "evasion_success": 0.0
+      },
+      "ALL": {
+        "n": 541,
+        "baseline_detection": 0.9630314232902033,
+        "evasion_success": 0.0
+      }
+    },
+    "clean_after_adv_training": {
+      "macro_f1": 0.9675931962969314,
+      "accuracy": 0.9811111111111112,
+      "benign_false_positive_rate": 0.007148530579825258,
+      "attack_detection_rate": 0.9630314232902033
+    }
+  },
+  "example_alert_classes": [
+    "c2_beacon",
+    "bruteforce",
+    "exfiltration"
+  ]
+}
