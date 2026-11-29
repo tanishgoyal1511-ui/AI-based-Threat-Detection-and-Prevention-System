@@ -1,0 +1,6 @@
+Scenario,Account,IP,Rule result,Tree result,Tree conf.,NN result,NN prob.,Risk,Human review
+1. Normal message + normal login,[ACCOUNT],[IP],Safe,Normal,0.98,Normal,0.0,Low,No
+2. Urgent account-verification message,[ACCOUNT],[IP],Phishing,Normal,0.98,Normal,0.0,Medium,No
+3. Repeated failed logins on new device,[ACCOUNT],[IP],Safe,Suspicious,1.0,Suspicious,0.89,High,Yes
+4. Large download at unusual time,[ACCOUNT],[IP],Safe,Suspicious,1.0,Normal,0.01,Medium,Yes
+5. Conflicting / low-confidence result,[ACCOUNT],[IP],Phishing,Suspicious,1.0,Suspicious,0.53,High,Yes
